@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
+import { isAllowedPartnerUrl, toPartnerLink, travelpayoutsEnabled } from "@/lib/providers/travelpayouts";
 
 /**
- * Outbound redirect. Map clicks to partner/affiliate URLs with templates:
- *   AFFILIATE_FLIGHT_URL="https://partner.example/flights?o={from}&d={to}&dd={depart}&rd={return}&a={adults}&c={cabin}"
- *   AFFILIATE_HOTEL_URL="https://partner.example/hotels?city={city}&in={checkin}&out={checkout}&g={guests}&r={rooms}"
- *   AFFILIATE_CAR_URL="https://partner.example/cars?loc={location}&from={pickup}&to={dropoff}"
- * Without a template, users land on /partner-redirect which explains the demo setup.
+ * Outbound redirect for every partner click (tracked server-side + GA4 on the client).
+ *
+ * 1. `url` param (Travelpayouts/Aviasales offers): host-allowlisted, converted to a tracked partner link.
+ * 2. Otherwise env templates, e.g.
+ *    AFFILIATE_FLIGHT_URL="https://partner.example/flights?o={from}&d={to}&dd={depart}&rd={return}&a={adults}&c={cabin}"
+ *    AFFILIATE_HOTEL_URL="https://partner.example/hotels?city={city}&in={checkin}&out={checkout}&g={guests}&r={rooms}"
+ *    AFFILIATE_CAR_URL="https://partner.example/cars?loc={location}&from={pickup}&to={dropoff}"
+ * 3. With neither, users land on /partner-redirect, which explains the setup.
  */
 const TEMPLATES: Record<string, string | undefined> = {
   flight: process.env.AFFILIATE_FLIGHT_URL,
@@ -15,12 +19,19 @@ const TEMPLATES: Record<string, string | undefined> = {
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const type = url.searchParams.get("type") ?? "flight";
+  const sp = url.searchParams;
+  const type = sp.get("type") ?? "flight";
+  console.info("[outbound]", type, sp.toString());
+
+  const partnerUrl = sp.get("url");
+  if (partnerUrl && travelpayoutsEnabled() && isAllowedPartnerUrl(partnerUrl)) {
+    return NextResponse.redirect(await toPartnerLink(partnerUrl), 302);
+  }
+
   const tpl = TEMPLATES[type];
-  console.info("[outbound]", type, url.searchParams.toString());
   if (tpl) {
-    const target = tpl.replace(/\{(\w+)\}/g, (_, k: string) => encodeURIComponent(url.searchParams.get(k) ?? ""));
+    const target = tpl.replace(/\{(\w+)\}/g, (_, k: string) => encodeURIComponent(sp.get(k) ?? ""));
     if (/^https:\/\//.test(target)) return NextResponse.redirect(target, 302);
   }
-  return NextResponse.redirect(new URL(`/partner-redirect?${url.searchParams}`, url.origin), 302);
+  return NextResponse.redirect(new URL(`/partner-redirect?${sp}`, url.origin), 302);
 }

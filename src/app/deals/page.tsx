@@ -22,7 +22,7 @@ export default function DealsPage() {
       <div className="mt-4 flex flex-wrap items-end justify-between gap-6">
         <div>
           <h1 className="text-4xl font-extrabold">Flight deals</h1>
-          <p className="mt-2 max-w-2xl text-slate-600">The cheapest upcoming days on popular routes, ranked by how far below the route average they are. Estimates — tap through to check the date.</p>
+          <p className="mt-2 max-w-2xl text-slate-600">The cheapest upcoming days on popular routes, ranked by how far below the route average they are. Fares change often — tap through to check the date.</p>
         </div>
         <div className="w-full max-w-sm">
           <p className="mb-2 text-sm font-semibold">Get deals by email</p>

@@ -106,6 +106,7 @@ export async function searchAmadeus(q: FlightQuery): Promise<Offer[]> {
       refundable: false,
       seatsLeft: o.numberOfBookableSeats && o.numberOfBookableSeats < 5 ? o.numberOfBookableSeats : undefined,
       source: "amadeus" as const,
+      priceBasis: "total" as const,
       deepLink: buildDeepLink({ type: "flight", query: q, carrier, price: priceUsd }),
     };
   });

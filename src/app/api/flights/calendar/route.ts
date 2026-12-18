@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { getAirport } from "@/data/airports";
-import { sampleCalendar, searchSample } from "@/lib/providers/sample";
+import { searchSample } from "@/lib/providers/sample";
+import { activeProvider, fareCalendar } from "@/lib/providers";
 import { parseFlightQuery } from "@/lib/query";
 import { addDays, isoDate } from "@/lib/utils";
 import type { Cabin } from "@/lib/types";
+
+const CACHE = { "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=86400" };
 
 export async function GET(req: Request) {
   const sp = new URL(req.url).searchParams;
@@ -15,8 +18,10 @@ export async function GET(req: Request) {
   if (!getAirport(from) || !getAirport(to) || !/^\d{4}-\d{2}-\d{2}$/.test(start)) {
     return NextResponse.json({ error: "Invalid route or date" }, { status: 400 });
   }
-  // exact=1: cheapest result of the full sample search for each date (matches the results list).
-  if (sp.get("exact") === "1") {
+
+  // exact=1 in sample mode: cheapest result of the full sample search per date, so the
+  // date strip matches the results list. Live providers use their own calendar data.
+  if (sp.get("exact") === "1" && activeProvider() === "sample") {
     const parsed = parseFlightQuery(sp);
     if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
     const q = parsed.query;
@@ -29,10 +34,15 @@ export async function GET(req: Request) {
         return { date, priceUsd: offers.length ? Math.min(...offers.map((o) => o.priceUsd)) : 0 };
       }),
     );
-    return NextResponse.json({ indicative: true, days: out.filter((d) => d.priceUsd > 0) });
+    return NextResponse.json({ source: "sample", days: out.filter((d) => d.priceUsd > 0) }, { headers: CACHE });
   }
-  return NextResponse.json(
-    { indicative: true, days: sampleCalendar(from, to, start, days, cabin) },
-    { headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" } },
-  );
+
+  try {
+    const oneWay = !(sp.get("return") && sp.get("exact") === "1");
+    const result = await fareCalendar(from, to, start, days, cabin, oneWay);
+    return NextResponse.json(result, { headers: CACHE });
+  } catch (e) {
+    console.error("[calendar]", e);
+    return NextResponse.json({ source: "error", days: [] }, { status: 502 });
+  }
 }

@@ -93,7 +93,7 @@ export function Results({ query }: { query: FlightQuery }) {
       if (carriers.size && !carriers.has(o.validatingCarrier)) return false;
       if (times.size && ![...times].some((t) => depHour(o) >= bands[t][0] && depHour(o) < bands[t][1])) return false;
       if (maxPrice !== null && o.priceUsd > maxPrice) return false;
-      if (bagsOnly && o.baggage.checked === 0) return false;
+      if (bagsOnly && !o.baggage?.checked) return false;
       return true;
     });
   }, [offers, stops, carriers, times, maxPrice, bagsOnly]);
@@ -160,9 +160,11 @@ export function Results({ query }: { query: FlightQuery }) {
           <p className="mt-1 text-sm text-slate-600">Up to <Price usd={maxPrice ?? priceRange[1]} className="font-semibold text-ink" /></p>
         </FilterGroup>
       )}
-      <FilterGroup title="Baggage">
-        <Check checked={bagsOnly} onChange={() => setBagsOnly((v) => !v)} label="Checked bag included" />
-      </FilterGroup>
+      {offers.some((o) => o.baggage) && (
+        <FilterGroup title="Baggage">
+          <Check checked={bagsOnly} onChange={() => setBagsOnly((v) => !v)} label="Checked bag included" />
+        </FilterGroup>
+      )}
       <FilterGroup title="Airlines">
         {allCarriers.map(([c, p]) => (
           <Check key={c} checked={carriers.has(c)} onChange={() => toggle(carriers, c, setCarriers)} label={airlineByCode.get(c)?.name ?? c} price={p} />
@@ -175,16 +177,24 @@ export function Results({ query }: { query: FlightQuery }) {
   return (
     <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
       <aside className="hidden lg:block">
-        <div className="card sticky top-24 max-h-[calc(100dvh-7rem)] overflow-auto p-5">{data ? filters : <SkeletonFilters />}</div>
+        {(!data || offers.length > 0) && (
+          <div className="card sticky top-24 max-h-[calc(100dvh-7rem)] overflow-auto p-5">{data ? filters : <SkeletonFilters />}</div>
+        )}
       </aside>
 
       <section aria-label="Flight results" className="min-w-0 space-y-4">
         <DateStrip query={query} />
 
-        {data && !data.live && (
+        {data?.notice === "sample" && (
           <div className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
             <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
             <p><b>Demo mode:</b> these are sample fares generated for this route, not live prices. Connect a flight data provider to show bookable fares.</p>
+          </div>
+        )}
+        {data?.notice === "cached" && offers.length > 0 && (
+          <div className="flex gap-3 rounded-xl border border-brand-100 bg-brand-50 p-3 text-sm text-brand-900">
+            <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <p>These are the lowest fares travellers found for these dates in the last 48 hours, per adult. The live price is confirmed when you click through.</p>
           </div>
         )}
 
@@ -221,7 +231,16 @@ export function Results({ query }: { query: FlightQuery }) {
 
         {!data && !error && Array.from({ length: 5 }).map((_, i) => <div key={i} className="skeleton h-36 rounded-2xl" />)}
 
-        {data && list.length === 0 && (
+        {data && offers.length === 0 && (
+          <div className="card p-8 text-center">
+            <p className="font-semibold">We don’t have a recent fare for these exact dates.</p>
+            <p className="mt-1 text-sm text-slate-600">Try a nearby date above, or run a live search with our partner.</p>
+            {data.fallbackUrl && (
+              <a href={data.fallbackUrl} target="_blank" rel="nofollow sponsored noopener" className="btn-brand mt-4">Search live prices</a>
+            )}
+          </div>
+        )}
+        {data && offers.length > 0 && list.length === 0 && (
           <div className="card p-8 text-center">
             <p className="font-semibold">No flights match your filters.</p>
             <button onClick={reset} className="btn-ghost mt-4">Clear filters</button>
@@ -238,7 +257,7 @@ export function Results({ query }: { query: FlightQuery }) {
 
         {data && (
           <p className="pt-2 text-xs text-slate-500">
-            Prices are totals for {query.adults + query.children + query.infants} traveller(s) and may change. {data.live ? `Data from ${data.provider}.` : ""} Times are local. Always check the final price, baggage and fare rules on the booking site.
+            {offers[0]?.priceBasis === "per-adult" ? "Prices are per adult and may change." : `Prices are totals for ${query.adults + query.children + query.infants} traveller(s) and may change.`} {data.live ? `Data from ${data.provider}.` : ""} Times are local. Always check the final price, baggage and fare rules on the booking site.
           </p>
         )}
       </section>
@@ -286,7 +305,8 @@ function SkeletonFilters() {
 
 function DateStrip({ query }: { query: FlightQuery }) {
   const { format } = useCurrency();
-  const [days, setDays] = useState<{ date: string; priceUsd: number }[]>([]);
+  const [days, setDays] = useState<{ date: string; priceUsd: number }[] | null>(null);
+  const [approx, setApprox] = useState(false);
   const today = isoDate(new Date());
   const start = (() => {
     const s = isoDate(addDays(new Date(`${query.depart}T00:00:00Z`), -3));
@@ -295,12 +315,16 @@ function DateStrip({ query }: { query: FlightQuery }) {
   useEffect(() => {
     fetch(`/api/flights/calendar?${queryToSearchParams(query)}&start=${start}&days=7&exact=1`)
       .then((r) => r.json())
-      .then((j) => setDays(j.days ?? []))
+      .then((j) => {
+        setDays(j.days ?? []);
+        setApprox(j.source !== "sample");
+      })
       .catch(() => setDays([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- query identity changes every render; key on its serialised form
   }, [queryToSearchParams(query).toString(), start]);
 
-  if (!days.length) return <div className="skeleton h-[72px] rounded-xl" />;
+  if (!days) return <div className="skeleton h-[72px] rounded-xl" />;
+  if (!days.length) return null;
   const min = Math.min(...days.map((d) => d.priceUsd));
   const tripLen = query.return ? (Date.parse(query.return) - Date.parse(query.depart)) / 86400000 : 0;
 
@@ -313,7 +337,7 @@ function DateStrip({ query }: { query: FlightQuery }) {
         return (
           <Link key={d.date} href={href} className={cn("border-r border-slate-100 px-1 py-2.5 text-center last:border-r-0 hover:bg-slate-50", active && "bg-brand-50 shadow-[inset_0_-3px_0_var(--color-brand-600)]")}>
             <span className="block text-[11px] text-slate-500 sm:text-xs">{formatDate(d.date)}</span>
-            <span className={cn("block text-xs font-bold sm:text-sm", d.priceUsd === min ? "text-emerald-600" : "text-ink")}>{format(d.priceUsd)}</span>
+            <span className={cn("block text-xs font-bold sm:text-sm", d.priceUsd === min ? "text-emerald-600" : "text-ink")}>{approx ? "~" : ""}{format(d.priceUsd)}</span>
           </Link>
         );
       })}

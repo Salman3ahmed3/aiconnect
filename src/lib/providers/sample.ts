@@ -175,6 +175,7 @@ export async function searchSample(q: FlightQuery, today = new Date()): Promise<
       refundable: q.cabin !== "economy" && rnd() > 0.5,
       seatsLeft: rnd() > 0.7 ? 1 + Math.floor(rnd() * 6) : undefined,
       source: "sample",
+      priceBasis: "total",
       deepLink: buildDeepLink({ type: "flight", query: q, carrier: path.carrier, price: priceUsd }),
     });
   }

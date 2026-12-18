@@ -9,19 +9,29 @@ type Day = { date: string; priceUsd: number };
 
 /** Indicative cheapest fares for the next 60 days, bucketed by week, with links into search. */
 export function FareCalendar({ from, to }: { from: string; to: string }) {
-  const [days, setDays] = useState<Day[]>([]);
+  const [days, setDays] = useState<Day[] | null>(null);
+  const [source, setSource] = useState("sample");
   const { format } = useCurrency();
   useEffect(() => {
     const start = isoDate(addDays(new Date(), 7));
     fetch(`/api/flights/calendar?from=${from}&to=${to}&start=${start}&days=56`)
       .then((r) => r.json())
-      .then((j) => setDays(j.days ?? []))
-      .catch(() => {});
+      .then((j) => {
+        setDays(j.days ?? []);
+        setSource(j.source ?? "sample");
+      })
+      .catch(() => setDays([]));
   }, [from, to]);
 
-  const [min, max] = useMemo(() => (days.length ? [Math.min(...days.map((d) => d.priceUsd)), Math.max(...days.map((d) => d.priceUsd))] : [0, 1]), [days]);
+  const [min, max] = useMemo(() => (days?.length ? [Math.min(...days.map((d) => d.priceUsd)), Math.max(...days.map((d) => d.priceUsd))] : [0, 1]), [days]);
 
-  if (!days.length) return <div className="skeleton h-56 rounded-2xl" />;
+  if (!days) return <div className="skeleton h-56 rounded-2xl" />;
+  if (!days.length)
+    return (
+      <div className="card p-6 text-sm text-slate-600">
+        No recent fares recorded for this route yet. <Link className="font-semibold text-brand-700" href={`/flights/search?from=${from}&to=${to}`}>Search your dates</Link> to see current prices.
+      </div>
+    );
 
   return (
     <div className="card p-5">
@@ -47,7 +57,8 @@ export function FareCalendar({ from, to }: { from: string; to: string }) {
         <span>{formatDate(days[days.length - 1].date)}</span>
       </div>
       <p className="mt-3 flex items-center gap-2 text-xs text-slate-500">
-        <span className="inline-block size-2.5 rounded-sm bg-emerald-500" /> Cheapest days · Indicative one-way economy estimates; tap a bar to search that date.
+        <span className="inline-block size-2.5 rounded-sm bg-emerald-500" /> Cheapest days ·{" "}
+        {source === "sample" ? "Indicative one-way economy estimates" : "Lowest one-way fares travellers found recently"}; tap a bar to search that date.
       </p>
     </div>
   );

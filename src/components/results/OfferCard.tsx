@@ -38,7 +38,11 @@ function SliceRow({ s }: { s: Slice }) {
             ))}
           </div>
           <p className={cn("text-xs font-semibold", s.stops === 0 ? "text-emerald-600" : "text-slate-600")}>
-            {s.stops === 0 ? "Direct" : `${s.stops} stop · ${s.segments.slice(0, -1).map((x) => x.to).join(", ")}`}
+            {s.stops === 0
+              ? "Direct"
+              : s.detailed === false
+                ? `${s.stops} stop${s.stops > 1 ? "s" : ""}`
+                : `${s.stops} stop · ${s.segments.slice(0, -1).map((x) => x.to).join(", ")}`}
           </p>
         </div>
         <div>
@@ -63,10 +67,16 @@ export function OfferCard({ offer, tag }: { offer: Offer; tag?: string }) {
           {tag && <span className="inline-block rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">{tag}</span>}
           {offer.slices.map((s, i) => <SliceRow key={i} s={s} />)}
           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-            <span className="flex items-center gap-1"><Briefcase className="size-3.5" /> Cabin bag</span>
-            <span className={cn("flex items-center gap-1", offer.baggage.checked === 0 && "text-amber-700")}>
-              <Luggage className="size-3.5" /> {offer.baggage.checked ? `${offer.baggage.checked} checked bag${offer.baggage.checked > 1 ? "s" : ""}` : "No checked bag"}
-            </span>
+            {offer.baggage ? (
+              <>
+                <span className="flex items-center gap-1"><Briefcase className="size-3.5" /> Cabin bag</span>
+                <span className={cn("flex items-center gap-1", offer.baggage.checked === 0 && "text-amber-700")}>
+                  <Luggage className="size-3.5" /> {offer.baggage.checked ? `${offer.baggage.checked} checked bag${offer.baggage.checked > 1 ? "s" : ""}` : "No checked bag"}
+                </span>
+              </>
+            ) : (
+              <span className="flex items-center gap-1"><Luggage className="size-3.5" /> Baggage shown on booking site</span>
+            )}
             {offer.refundable && <span className="text-emerald-700">Refundable</span>}
             {offer.slices.every((s) => s.stops === 0) && <span className="flex items-center gap-1 text-emerald-700"><Leaf className="size-3.5" /> Lower CO₂ (direct)</span>}
             <button onClick={() => setOpen((v) => !v)} className="ml-auto flex items-center gap-1 font-semibold text-brand-700" aria-expanded={open}>
@@ -78,11 +88,15 @@ export function OfferCard({ offer, tag }: { offer: Offer; tag?: string }) {
           <div className="md:text-center">
             {offer.seatsLeft && <p className="text-xs font-semibold text-red-600">{offer.seatsLeft} seat{offer.seatsLeft > 1 ? "s" : ""} left at this price</p>}
             <Price usd={offer.priceUsd} className="block font-display text-2xl font-extrabold text-ink" />
-            <p className="text-xs text-slate-500">total{offer.source === "sample" ? " · sample fare" : ""}</p>
+            <p className="text-xs text-slate-500">
+              {offer.priceBasis === "per-adult" ? "per adult · recent fare" : "total"}
+              {offer.source === "sample" ? " · sample fare" : ""}
+            </p>
           </div>
           <a
             href={offer.deepLink}
-            rel="nofollow sponsored"
+            rel="nofollow sponsored noopener"
+            target={offer.source === "travelpayouts" ? "_blank" : undefined}
             onClick={() => window.gtag?.("event", "select_item", { item_id: offer.id, item_brand: offer.validatingCarrier, value: offer.priceUsd, currency: "USD" })}
             className="btn-brand min-w-32"
           >
@@ -93,7 +107,12 @@ export function OfferCard({ offer, tag }: { offer: Offer; tag?: string }) {
       </div>
       {open && (
         <div className="border-t border-slate-100 bg-slate-50/60 p-4 sm:p-5">
-          {offer.slices.map((s, i) => (
+          {offer.slices.some((s) => s.detailed === false) && (
+            <p className="mb-3 rounded-lg bg-brand-50 px-3 py-2 text-xs text-brand-800">
+              Flight numbers, layovers and baggage for this fare are confirmed on the booking site.
+            </p>
+          )}
+          {offer.slices.filter((s) => s.detailed !== false).map((s, i) => (
             <div key={i} className="mb-4 last:mb-0">
               <p className="mb-2 text-sm font-bold">{i === 0 ? "Outbound" : "Return"} · {formatDate(s.segments[0].departAt.slice(0, 10))}</p>
               <ol className="space-y-3 border-l-2 border-slate-200 pl-4">
