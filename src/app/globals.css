@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-50: #eef5ff;
+  --color-brand-100: #d9e8ff;
+  --color-brand-200: #bcd6ff;
+  --color-brand-300: #8ebcff;
+  --color-brand-400: #5996ff;
+  --color-brand-500: #3370ff;
+  --color-brand-600: #0b5cff;
+  --color-brand-700: #0a46d6;
+  --color-brand-800: #0f3ba8;
+  --color-brand-900: #133784;
+  --color-brand-950: #0d1f4d;
+  --color-accent-400: #ffb547;
+  --color-accent-500: #ff9a0a;
+  --color-accent-600: #e67e00;
+  --color-ink: #0b1220;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --shadow-card: 0 1px 2px rgb(11 18 32 / 0.04), 0 4px 16px rgb(11 18 32 / 0.06);
+  --shadow-pop: 0 12px 40px rgb(11 18 32 / 0.18);
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-slate-50 text-ink antialiased;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    @apply tracking-tight;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-500;
+  }
+}
+
+@utility container-x {
+  @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60;
+}
+@utility btn-primary {
+  @apply btn bg-accent-500 text-ink shadow-sm hover:bg-accent-400;
+}
+@utility btn-brand {
+  @apply btn bg-brand-600 text-white hover:bg-brand-700;
+}
+@utility btn-ghost {
+  @apply btn border border-slate-200 bg-white text-ink hover:border-brand-300 hover:bg-brand-50;
+}
+@utility card {
+  @apply rounded-2xl border border-slate-200/80 bg-white shadow-card;
+}
+@utility chip {
+  @apply inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:border-brand-300;
+}
+@utility chip-active {
+  @apply border-brand-600 bg-brand-50 text-brand-700;
+}
+@utility field {
+  @apply w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-[15px] text-ink placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-100 focus:outline-none;
+}
+
+@layer components {
+  .prose-travel {
+    @apply max-w-none text-[17px] leading-8 text-slate-700;
+  }
+  .prose-travel h2 {
+    @apply mt-10 mb-3 text-2xl font-bold text-ink;
+  }
+  .prose-travel h3 {
+    @apply mt-8 mb-2 text-xl font-semibold text-ink;
+  }
+  .prose-travel p {
+    @apply my-4;
+  }
+  .prose-travel ul {
+    @apply my-4 list-disc space-y-2 pl-6;
+  }
+  .prose-travel ol {
+    @apply my-4 list-decimal space-y-2 pl-6;
+  }
+  .prose-travel a {
+    @apply font-medium text-brand-700 underline underline-offset-2;
+  }
+  .prose-travel strong {
+    @apply text-ink;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #eef2f7 25%, #f8fafc 37%, #eef2f7 63%);
+  background-size: 400% 100%;
+  animation: shimmer 1.4s ease infinite;
+}
+@keyframes shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+  html { scroll-behavior: auto; }
+}
